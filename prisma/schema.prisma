@@ -1,0 +1,304 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  SUPERADMIN
+  ADMIN
+  DELIVERY
+  CUSTOMER
+}
+
+enum OrderStatus {
+  PENDIENTE_CONFIRMACION
+  CONFIRMADO
+  EN_PREPARACION
+  LISTO_PARA_ENTREGAR
+  ASIGNADO
+  EN_CAMINO
+  ENTREGADO
+  PAGO_VERIFICADO
+  COMPLETADO
+  CANCELADO
+}
+
+enum PaymentMethod {
+  CASH
+  TRANSFER
+}
+
+enum PaymentStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum DeliveryStatus {
+  PENDING
+  IN_TRANSIT
+  DELIVERED
+  FAILED
+}
+
+enum PointType {
+  EARNED
+  REDEEMED
+  ADJUSTED
+}
+
+enum CashReconStatus {
+  OPEN
+  BALANCED
+  DISCREPANCY
+}
+
+model User {
+  id             String    @id @default(cuid())
+  name           String
+  email          String    @unique
+  passwordHash   String
+  role           Role      @default(CUSTOMER)
+  phone          String?
+  cedula         String?
+  phoneVerified  Boolean   @default(false)
+  address        String?
+  totpSecret     String?
+  totpEnabled    Boolean   @default(false)
+  consentAcceptedAt DateTime?
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  orders            Order[]           @relation("CustomerOrders")
+  assignedOrders    Order[]           @relation("DriverOrders")
+  deliveries        Delivery[]        @relation("DriverDeliveries")
+  pointTransactions PointTransaction[] @relation("UserPoints")
+  createdPoints     PointTransaction[] @relation("CreatedPoints")
+  cashReconciliations CashReconciliation[]
+  auditLogs         AuditLog[]
+  notifications     Notification[]
+  verifications     Payment[]         @relation("VerifiedPayments")
+  blacklistCreated  BlacklistEntry[]  @relation("CreatedBlacklist")
+
+  @@index([role])
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String
+  slug     String    @unique
+  products Product[]
+}
+
+model Product {
+  id              String    @id @default(cuid())
+  name            String
+  unit            String    @default("unidad") // <-- NUEVO CAMPO
+  slug            String    @unique
+  description     String
+  price           Decimal   @db.Decimal(10, 2)
+  cost            Decimal   @db.Decimal(10, 2) @default(0)
+  stock           Int       @default(0)
+  categoryId      String
+  images          String[]
+  origenManabi    Boolean   @default(true)
+  procesoArtesanal String?
+  pointsValue     Int       @default(0)
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  category Category    @relation(fields: [categoryId], references: [id])
+  items    OrderItem[]
+
+  @@index([categoryId, active])
+}
+
+model Order {
+  id                String        @id @default(cuid())
+  userId            String
+  status            OrderStatus   @default(PENDIENTE_CONFIRMACION)
+  subtotal          Decimal       @db.Decimal(10, 2)
+  shippingCost      Decimal       @db.Decimal(10, 2) @default(0)
+  isFreeShipping    Boolean       @default(false) // <-- NUEVO CAMPO
+  discountFromPoints Decimal      @db.Decimal(10, 2) @default(0)
+  total             Decimal       @db.Decimal(10, 2)
+  pointsToEarn      Int           @default(0)
+  pointsRedeemed    Int           @default(0)
+  deliveryDate      DateTime
+  deliveryTimeSlot  String
+  deliveryCode      String?
+  deliveryAddress   String
+  paymentMethod     PaymentMethod
+  assignedDriverId  String?
+  cancellationReason String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  user         User          @relation("CustomerOrders", fields: [userId], references: [id])
+  assignedDriver User?       @relation("DriverOrders", fields: [assignedDriverId], references: [id])
+  items        OrderItem[]
+  payment      Payment?
+  delivery     Delivery?
+  pointTx      PointTransaction[]
+
+  @@index([status, deliveryDate])
+  @@index([userId])
+  @@index([assignedDriverId])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  productId   String
+  quantity    Int
+  unitPrice   Decimal @db.Decimal(10, 2)
+  costAtPurchase  Decimal @db.Decimal(10, 2) @default(0)
+  pointsEarned Int    @default(0)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+}
+
+model Payment {
+  id              String        @id @default(cuid())
+  orderId         String        @unique
+  method          PaymentMethod
+  amount          Decimal       @db.Decimal(10, 2)
+  status          PaymentStatus @default(PENDING)
+  proofUrl        String?
+  referenceNumber String?
+  verifiedById    String?
+  verifiedAt      DateTime?
+  notes           String?
+  createdAt       DateTime      @default(now())
+
+  order      Order @relation(fields: [orderId], references: [id])
+  verifiedBy User? @relation("VerifiedPayments", fields: [verifiedById], references: [id])
+}
+
+model Delivery {
+  id            String         @id @default(cuid())
+  orderId       String         @unique
+  driverId      String
+  status        DeliveryStatus @default(PENDING)
+  proofPhotoUrl String?        @db.Text
+  signature     String?
+  geoLocation   String?
+  cashCollected Decimal?       @db.Decimal(10, 2)
+  deliveredAt   DateTime?
+  notes         String?
+
+  order  Order @relation(fields: [orderId], references: [id])
+  driver User  @relation("DriverDeliveries", fields: [driverId], references: [id])
+}
+
+model CashReconciliation {
+  id             String          @id @default(cuid())
+  driverId       String
+  date           DateTime        @db.Date
+  expectedAmount Decimal         @db.Decimal(10, 2)
+  declaredAmount Decimal         @db.Decimal(10, 2)
+  difference     Decimal         @db.Decimal(10, 2)
+  status         CashReconStatus @default(OPEN)
+  notes          String?
+  createdAt      DateTime        @default(now())
+
+  driver User @relation(fields: [driverId], references: [id])
+
+  @@unique([driverId, date])
+}
+
+model PointTransaction {
+  id           String    @id @default(cuid())
+  userId       String
+  orderId      String?
+  type         PointType
+  amount       Int
+  balanceAfter Int
+  reason       String?
+  createdById  String?
+  createdAt    DateTime  @default(now())
+
+  user      User   @relation("UserPoints", fields: [userId], references: [id])
+  order     Order? @relation(fields: [orderId], references: [id])
+  createdBy User?  @relation("CreatedPoints", fields: [createdById], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+model RewardConfig {
+  id                  String  @id @default(cuid())
+  pointsPerCurrency   Decimal @db.Decimal(10, 2) @default(1)
+  minRedeemPoints     Int     @default(100)
+  redeemRate          Decimal @db.Decimal(10, 2) @default(5)
+  maxRedeemPercentage Int     @default(50)
+  maxFirstOrderAmount Decimal @db.Decimal(10, 2) @default(30)
+  maxCashPerDriver    Decimal @db.Decimal(10, 2) @default(200)
+  updatedAt           DateTime @updatedAt
+}
+
+model BlockedDate {
+  id     String   @id @default(cuid())
+  date   DateTime @db.Date @unique
+  reason String
+}
+
+model BlacklistEntry {
+  id          String   @id @default(cuid())
+  phone       String?
+  address     String?
+  reason      String
+  createdAt   DateTime @default(now())
+  createdById String
+
+  createdBy User @relation("CreatedBlacklist", fields: [createdById], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String
+  entity    String
+  entityId  String
+  oldValue  Json?
+  newValue  Json?
+  ip        String?
+  userAgent String?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, read])
+}
+
+model BankAccount {
+  id            String   @id @default(cuid())
+  bankName      String
+  accountType   String
+  accountNumber String
+  holderName    String
+  cedula        String
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+}
