@@ -99,6 +99,12 @@ export default function AdminOrdersPage() {
           >
             Reportes
           </Link>
+                    <Link 
+            href="/admin/clientes" 
+            className="bg-stone-800 hover:bg-stone-900 text-white px-5 py-2.5 rounded-full font-medium transition-colors"
+          >
+            Clientes
+          </Link>
         </div>
       </div>
       
