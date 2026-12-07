@@ -4,10 +4,9 @@ import bcrypt from 'bcryptjs'
 import { z } from 'zod'
 
 export async function GET() {
-  // Listar todos los clientes
+  // Listar TODOS los usuarios (Clientes, Repartidores, Admins)
   const users = await prisma.user.findMany({
-    where: { role: 'CUSTOMER' },
-    select: { id: true, name: true, email: true, phone: true, createdAt: true },
+    select: { id: true, name: true, email: true, phone: true, role: true, createdAt: true },
     orderBy: { createdAt: 'desc' }
   })
   return NextResponse.json(users)
