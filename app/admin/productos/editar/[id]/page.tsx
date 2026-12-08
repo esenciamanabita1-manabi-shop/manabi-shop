@@ -7,32 +7,30 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
   const router = useRouter()
   const { id } = use(params)
   const [form, setForm] = useState<any>(null)
+  const [categories, setCategories] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
 
   useEffect(() => {
-    // Cargamos los datos actuales del producto
-    fetch(`/api/productos/${id}`)
-      .then(r => r.json())
-      .then(data => {
-        setForm({ ...data, price: Number(data.price), cost: Number(data.cost), unit: data.unit || 'unidad' })
-        setLoading(false)
-      })
-      .catch(() => setLoading(false))
+    // Cargamos el producto y las categorías al mismo tiempo
+    Promise.all([
+      fetch(`/api/productos/${id}`).then(r => r.json()),
+      fetch('/api/categories').then(r => r.json())
+    ]).then(([productData, categoriesData]) => {
+      setForm({ ...productData, price: Number(productData.price), cost: Number(productData.cost), unit: productData.unit || 'unidad' })
+      setCategories(categoriesData)
+      setLoading(false)
+    }).catch(() => setLoading(false))
   }, [id])
 
-  // Función para subir una nueva imagen
   async function handleImageUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
-    
     setUploading(true)
     const fd = new FormData()
     fd.append('file', file)
-    
     const res = await fetch('/api/upload', { method: 'POST', body: fd })
     setUploading(false)
-    
     if (res.ok) {
       const data = await res.json()
       setForm({ ...form, images: [data.url] })
@@ -51,7 +49,8 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
         price: Number(form.price), 
         cost: Number(form.cost), 
         name: form.name,
-        unit: form.unit, // <-- ENVIAMOS LA UNIDAD
+        unit: form.unit,
+        categoryId: form.categoryId, // <-- ENVIAMOS LA CATEGORÍA
         imageUrl: form.images[0] 
       }),
     })
@@ -79,6 +78,22 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
             className="w-full border rounded-lg p-3" 
           />
         </div>
+
+        {/* SELECTOR DE CATEGORÍA */}
+        <div>
+          <label className="block text-sm font-medium mb-1">Categoría</label>
+          <select 
+            value={form.categoryId || ''} 
+            onChange={e => setForm({...form, categoryId: e.target.value})}
+            className="w-full border rounded-lg p-3"
+            required
+          >
+            <option value="">Selecciona una categoría</option>
+            {categories.map((c: any) => (
+              <option key={c.id} value={c.id}>{c.name}</option>
+            ))}
+          </select>
+        </div>
         
         <div>
           <label className="block text-sm font-medium mb-1">Unidad de Medida</label>
@@ -90,7 +105,6 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
           />
         </div>
 
-        {/* PRECIO, COSTO Y STOCK */}
         <div className="grid grid-cols-3 gap-4">
           <div>
             <label className="block text-sm font-medium mb-1">Precio Venta ($)</label>
@@ -123,7 +137,6 @@ export default function EditProductPage({ params }: { params: Promise<{ id: stri
           </div>
         </div>
 
-        {/* SECCIÓN DE LA IMAGEN */}
         <div>
           <label className="block text-sm font-medium mb-1">Foto del producto</label>
           
