@@ -2,6 +2,8 @@ import { Suspense } from 'react'
 import Link from 'next/link'
 import { prisma } from '@/lib/prisma'
 
+export const dynamic = 'force-dynamic' // <-- AGREGA ESTO
+
 async function FeaturedProducts() {
   const featured = await prisma.product.findMany({
     where: { active: true, origenManabi: true },
