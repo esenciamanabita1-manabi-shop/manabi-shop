@@ -53,7 +53,7 @@ export default function HomePage() {
             Sabores con manos de Manabí
           </h1>
           <p className="text-lg md:text-xl text-stone-600 max-w-2xl mx-auto mb-10 leading-relaxed">
-            Queso de exportación, maní de aroma, salprieta criolla y longaniza. Directo del artesano a tu mesa, con entrega programada. Lo mas frescoy orgánico para tu hogar.
+            Queso de exportación, maní quebrado, salprieta criolla y longaniza. Directo del artesano a tu mesa, con entrega programada. Lo mas frescoy orgánico para tu hogar.
           </p>
           <Link
             href="/productos"
