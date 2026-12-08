@@ -193,7 +193,9 @@ export default function AdminProductsPage() {
                   <Link href={`/admin/productos/editar/${p.id}`} className="text-blue-600 hover:underline">
                     Editar
                   </Link>
-                  
+                  <Link href={`/admin/productos/${p.id}/ingreso`} className="text-green-600 font-medium hover:underline">
+                   + Stock
+                  </Link>               
                   {p.active ? (
                     <button onClick={() => handleDeactivate(p.id)} className="text-red-600 hover:underline">
                       Desactivar

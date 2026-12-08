@@ -99,7 +99,7 @@ model Category {
 model Product {
   id              String    @id @default(cuid())
   name            String
-  unit            String    @default("unidad") // <-- NUEVO CAMPO
+  unit            String    @default("unidad")
   slug            String    @unique
   description     String
   price           Decimal   @db.Decimal(10, 2)
@@ -116,6 +116,7 @@ model Product {
 
   category Category    @relation(fields: [categoryId], references: [id])
   items    OrderItem[]
+  inventoryEntries InventoryEntry[] // <-- NUEVA RELACIÓN
 
   @@index([categoryId, active])
 }
@@ -126,7 +127,7 @@ model Order {
   status            OrderStatus   @default(PENDIENTE_CONFIRMACION)
   subtotal          Decimal       @db.Decimal(10, 2)
   shippingCost      Decimal       @db.Decimal(10, 2) @default(0)
-  isFreeShipping    Boolean       @default(false) // <-- NUEVO CAMPO
+  isFreeShipping    Boolean       @default(false)
   discountFromPoints Decimal      @db.Decimal(10, 2) @default(0)
   total             Decimal       @db.Decimal(10, 2)
   pointsToEarn      Int           @default(0)
@@ -301,4 +302,17 @@ model BankAccount {
   cedula        String
   active        Boolean  @default(true)
   createdAt     DateTime @default(now())
+}
+
+model InventoryEntry {
+  id                String   @id @default(cuid())
+  productId         String
+  quantity          Int      // Cantidad original del lote
+  remainingQuantity Int      // Cuánto queda de este lote
+  unitCost          Decimal  @db.Decimal(10, 2)
+  totalCost         Decimal  @db.Decimal(10, 2)
+  notes             String?
+  createdAt         DateTime @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
 }

@@ -10,7 +10,7 @@ const checkoutSchema = z.object({
   paymentMethod: z.enum(['CASH', 'TRANSFER']),
   referenceNumber: z.string().optional(),
   proofUrl: z.string().optional(),
-  shippingCost: z.number().min(0).default(0), // <-- NUEVO CAMPO
+  shippingCost: z.number().min(0).default(0),
   items: z.array(z.object({
     productId: z.string(),
     quantity: z.number().int().min(1),
@@ -39,22 +39,59 @@ export async function POST(req: NextRequest) {
     
     const price = Number(p.price)
     subtotal += price * item.quantity
+
+    // --- LÓGICA PEPS (FIFO) ---
+    let quantityToFulfill = item.quantity
+    let totalItemCost = 0
+    
+    // Buscamos los lotes del más antiguo al más nuevo
+    const batches = await prisma.inventoryEntry.findMany({
+      where: { 
+        productId: p.id, 
+        remainingQuantity: { gt: 0 } 
+      },
+      orderBy: { createdAt: 'asc' } // Primero los más antiguos
+    })
+
+    for (const batch of batches) {
+      if (quantityToFulfill <= 0) break
+      
+      const takeFromBatch = Math.min(batch.remainingQuantity, quantityToFulfill)
+      totalItemCost += takeFromBatch * Number(batch.unitCost)
+      
+      // Descontamos del lote
+      await prisma.inventoryEntry.update({
+        where: { id: batch.id },
+        data: { remainingQuantity: { decrement: takeFromBatch } }
+      })
+      
+      quantityToFulfill -= takeFromBatch
+    }
+    
+    // Si por alguna razón no había lotes (ej. productos viejos), usamos el costo actual
+    if (quantityToFulfill > 0) {
+      totalItemCost += quantityToFulfill * Number(p.cost)
+    }
+
+    // El costo real de este item es el promedio de los lotes usados
+    const averageCostForItem = totalItemCost / item.quantity
+
     orderItemsData.push({
       product: { connect: { id: p.id } },
       quantity: item.quantity,
       unitPrice: new Prisma.Decimal(price),
-      costAtPurchase: new Prisma.Decimal(p.cost),
+      costAtPurchase: new Prisma.Decimal(averageCostForItem), // <-- COSTO REAL EXACTO
       pointsEarned: p.pointsValue * item.quantity,
     })
   }
 
-  // SUMAMOS EL ENVÍO AL TOTAL
   const total = subtotal + data.shippingCost
   const pointsToEarn = Math.floor(subtotal)
   const deliveryCode = Math.floor(1000 + Math.random() * 9000).toString() 
 
   try {
     const order = await prisma.$transaction(async (tx) => {
+      // Descontar el stock global del producto
       for (const item of data.items) {
         await tx.product.update({
           where: { id: item.productId },
@@ -66,7 +103,7 @@ export async function POST(req: NextRequest) {
         data: {
           userId: user.id,
           subtotal: new Prisma.Decimal(subtotal),
-          shippingCost: new Prisma.Decimal(data.shippingCost), // <-- GUARDAMOS EL ENVÍO
+          shippingCost: new Prisma.Decimal(data.shippingCost),
           total: new Prisma.Decimal(total),
           pointsToEarn,
           deliveryDate: new Date(data.deliveryDate),
@@ -78,7 +115,7 @@ export async function POST(req: NextRequest) {
           payment: {
             create: {
               method: data.paymentMethod,
-              amount: new Prisma.Decimal(total), // El pago también incluye el envío
+              amount: new Prisma.Decimal(total),
               status: 'PENDING',
               referenceNumber: data.referenceNumber ?? null,
               proofUrl: data.proofUrl ?? null,

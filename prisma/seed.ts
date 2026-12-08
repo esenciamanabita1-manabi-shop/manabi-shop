@@ -32,7 +32,7 @@ async function main() {
   await prisma.rewardConfig.upsert({ where: { id: 'default' }, update: {}, create: { id: 'default' } })
 
   // Categorías y productos
-  const cats = ['Café', 'Cacao', 'Artesanías', 'Dulces', 'Miel']
+  const cats = ['Frutas', 'Cacao', 'Artesanías', 'Dulces', 'Lacteos']
   const catMap: Record<string, string> = {}
   for (const name of cats) {
     const slug = name.toLowerCase()
