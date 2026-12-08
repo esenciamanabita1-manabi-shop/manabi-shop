@@ -11,12 +11,12 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       where: { id },
       data: {
         name: body.name,
-        unit: body.unit, // <-- GUARDAMOS LA UNIDAD
+        unit: body.unit,
         price: body.price,
         cost: body.cost,
         stock: body.stock,
         active: body.active,
-        // Si viene una nueva imagen, la actualizamos
+        categoryId: body.categoryId, // <-- ¡ESTA LÍNEA ES LA QUE FALTABA!
         ...(body.imageUrl && { images: [body.imageUrl] }) 
       },
     })
