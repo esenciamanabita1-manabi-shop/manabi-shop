@@ -103,7 +103,7 @@ export default function CheckoutPage() {
       </section>
 
       <section>
-        <p className="font-medium mb-2">Fecha de entrega (mínimo 2 días después)</p>
+        <p className="font-medium mb-2">Fecha de entrega </p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
           {dates.map((d) => (
             <button
