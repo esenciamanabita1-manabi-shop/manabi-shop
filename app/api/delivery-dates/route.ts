@@ -12,14 +12,27 @@ export async function GET() {
   const today = new Date()
   today.setHours(0, 0, 0, 0)
 
-  // Mínimo 2 días de anticipación, máximo 30 días
-  for (let i = 2; i <= 30; i++) {
+  const todayDay = today.getDay() // 0 = domingo, 6 = sábado
+
+  // Si hoy es sábado o domingo, empezamos a buscar desde el lunes siguiente
+  // (así el próximo sábado/domingo disponible es el del siguiente fin de semana)
+  let startOffset = 1
+  if (todayDay === 6 || todayDay === 0) {
+    // días hasta el próximo lunes
+    startOffset = todayDay === 6 ? 2 : 1
+  }
+
+  for (let i = startOffset; i <= 30; i++) {
     const d = new Date(today)
     d.setDate(d.getDate() + i)
-    const iso = d.toISOString().slice(0, 10)
+    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
-    // Saltar domingos (0) y fechas bloqueadas
-    if (d.getDay() === 0) continue
+    const day = d.getDay()
+
+    // Solo sábados y domingos
+    if (day !== 6 && day !== 0) continue
+
+    // Saltar fechas bloqueadas
     if (blockedSet.has(iso)) continue
 
     result.push({ date: iso, slots: ['MAÑANA', 'TARDE'] })
